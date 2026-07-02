@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>どっちの列が早い？ - 列クイズ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+    <h1>🚶どっちの列が早い？</h1>
+    <p class="subtitle">カーブの内側・外側を見抜いて、マスの少ない列を選ぼう</p>
+</header>
+
+<main id="main">
+
+    <div id="hud">
+        <div class="hud-item">ラウンド <span id="roundNum">1</span>/5</div>
+        <div class="hud-item">スコア <span id="scoreNum">0</span></div>
+    </div>
+
+    <div id="boardWrap">
+        <svg id="board" viewBox="0 0 288 312" preserveAspectRatio="xMidYMid meet"></svg>
+
+        <div id="feedback" class="hidden">
+            <div id="feedbackText"></div>
+            <div id="countsText"></div>
+        </div>
+    </div>
+
+    <div id="choiceButtons">
+        <button id="btnLeft" type="button" class="choiceBtn leftBtn">⬅ 左に並ぶ</button>
+        <button id="btnRight" type="button" class="choiceBtn rightBtn">右に並ぶ ➡</button>
+    </div>
+
+    <button id="nextBtn" type="button" class="nextBtn hidden">次のラウンド ▶</button>
+
+</main>
+
+<div id="resultOverlay" class="hidden">
+    <div id="resultCard">
+        <h2>リザルト</h2>
+        <p id="resultScore"></p>
+        <ul id="resultList"></ul>
+        <button id="retryBtn" type="button">もう一度プレイ</button>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
