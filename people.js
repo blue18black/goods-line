@@ -163,9 +163,9 @@ const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15];
 /* ---------- 形を組む道具。すべて格子(grid)で作る ----------
    o: c=色 c2=2色目 pat=模様 ex=絵の番号 w=骨の重み closed=輪 su,sv=布の実寸(m) d=これより粗い時は省く */
 class Mesher {
-  constructor(q) { this.q = q; this.p = []; this.n = []; this.a = []; this.b = []; this.t = []; this.si = []; this.sw = []; this.ix = []; }
+  constructor(q, parts) { this.q = q; this.parts = parts || q; /* partsより小さな部品は作らない */ this.p = []; this.n = []; this.a = []; this.b = []; this.t = []; this.si = []; this.sw = []; this.ix = []; }
   grid(nu, nv, f, o) {
-    const q = this.q; if (o.d && q < o.d) return;
+    const q = this.q; if (o.d && this.parts < o.d) return;
     const k = Math.pow(q, o.k === undefined ? .75 : o.k);
     nu = Math.max(o.mu || 3, Math.round(nu * k)); nv = Math.max(o.mv || 1, Math.round(nv * k));
     const base = this.p.length / 3, W = nu + 1, N = W * (nv + 1), pos = new Float64Array(N * 3), nor = new Float64Array(N * 3);
@@ -282,9 +282,9 @@ const GAP = { // 前あきの広がり方
   coat: vb => { const g = GAP.suit(vb); return t => t < vb ? .02 + .3 * Math.max(0, .1 - t) : g(t); },
   street: () => t => .16 + .4 * sm(.1, .95, t), vest: () => t => .03 + .5 * sm(.5, 1, t)
 };
-function buildGeometry(spec, q) {
+function buildGeometry(spec, q, parts) {
   const s = Object.assign({}, spec, { top: spec.top.map(o => Object.assign({}, o, o.gap && { gap: GAP[o.gap[0]](...o.gap.slice(1)) })) });
-  const M = new Mesher(q), D = dims(s), { sc, wf, R, leg, tor, hipX, armY, elbY, wrY, kneeY, ankY, headY, dep, shX } = D;
+  const M = new Mesher(q, parts), D = dims(s), { sc, wf, R, leg, tor, hipX, armY, elbY, wrY, kneeY, ankY, headY, dep, shX } = D;
   s.top.forEach((o, i) => { o.tuck = o.len >= 0 && !o.rib && !o.over && (i < s.top.length - 1 || o.len >= .1); });
   const seed = s.n * 1.7, wr = q < .6 ? 0 : 1, f = s.sex === 'f', kid = s.age === 'child', bel = s.belly * sc, sides = [1, -1], ac = s.acc;
   const yT = t => leg + t * tor, tY = y => (y - leg) / tor, X = Object.assign;
@@ -704,9 +704,11 @@ function buildGeometry(spec, q) {
   return M;
 }
 /* 頂点データにまとめる */
+/* q=[面の細かさ, 小物の細かさ] と渡すと、ひもや縫い目などの小物は残したまま、面だけを粗くできる */
 function pack(s, q) {
+  let parts; if (Array.isArray(q)) [q, parts] = q;
   if (q > 1000) { const n = buildGeometry(s, 2).ix.length / 3; q = clamp(2 * Math.pow(q / n, 1 / 1.5), 1.6, 5); } // qに1000より大きい数を渡すと、そのポリゴン数に合わせる
-  const M = buildGeometry(s, q), n = M.p.length / 3; return { position: new Float32Array(M.p), normal: new Int8Array(M.n), aA: new Uint8Array(M.a), aB: new Uint8Array(M.b), aT: new Float32Array(M.t), skinIndex: new Uint8Array(M.si), skinWeight: new Uint8Array(M.sw), index: n > 65535 ? new Uint32Array(M.ix) : new Uint16Array(M.ix) }; }
+  const M = buildGeometry(s, q, parts), n = M.p.length / 3; return { position: new Float32Array(M.p), normal: new Int8Array(M.n), aA: new Uint8Array(M.a), aB: new Uint8Array(M.b), aT: new Float32Array(M.t), skinIndex: new Uint8Array(M.si), skinWeight: new Uint8Array(M.sw), index: n > 65535 ? new Uint32Array(M.ix) : new Uint16Array(M.ix) }; }
 return { TAU, PI, clamp, lerp, sm, rng, hx, jn, OSHI, SKIN, HAIRC, jitter, shade, P, CELL, TEE, BADGEC, drawAtlas, HAIR, dims, POSE, PARENT, caneWrist, PH, pack };
 }
 const { TAU, PI, clamp, lerp, rng, hx, jn, OSHI, SKIN, HAIRC, jitter, shade, P, CELL, TEE, drawAtlas, HAIR, dims, POSE, PARENT, caneWrist, PH, pack } = CORE();
@@ -877,8 +879,8 @@ return pow(clamp(c,0.,1.),vec3(2.2));}
 
 /* ---------- 本体 ---------- */
 function PolyPeople(THREE, opt) {
-  /* stow=trueでうちわ・ペンライトをしまう  dist=[m]より近いと細かい形に切替  detail=細かさ4段階(遠→近)  budget=1フレームに形作りへ使う時間(ms) */
-  opt = Object.assign({ seed:1, eyes:true, shadow:true, detail:[.5, .7, 1.6, 300000], dist:[5, 11, 24], budget:7, worker:true, stow:false }, opt || {});
+  /* stow=trueでうちわ・ペンライトをしまう  dist=[m]より近いと細かい形に切替  detail=細かさ4段階(遠→近)  keep=離れても残しておく細かさの段階の数  crew=裏側のスレッドの数  budget=1フレームに形作りへ使う時間(ms) */
+  opt = Object.assign({ seed:1, eyes:true, shadow:true, detail:[.5, .7, 1.6, 300000], dist:[5, 11, 24], keep:2, crew:3, budget:7, worker:true, stow:false }, opt || {});
   const material = makeMaterial(THREE, opt), LV = opt.detail, live = [], top = LV.length - 1, ghost = new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:false }); if (+THREE.REVISION < 129) ghost.skinning = true; let R0, used, usedFull, bags, count = 0;
   function reset(seed) { live.slice().forEach(remove); if (seed !== undefined) opt.seed = seed; R0 = rng(opt.seed * 7919 + 13); used = new Set(); usedFull = new Set(); bags = {}; count = 0; }
   /* 色や髪型はトランプのように配る。ひと回りするまで同じ札は出ない */
@@ -892,13 +894,13 @@ function PolyPeople(THREE, opt) {
   }
   function geometry(s, d) {
     const g = new THREE.BufferGeometry(), size = { position:3, normal:4, aA:4, aB:4, aT:2, skinIndex:4, skinWeight:4 }; for (const k in size) g.setAttribute(k, new THREE.BufferAttribute(d[k], size[k], !/position|aT|skinIndex/.test(k)));
-    g.setIndex(new THREE.BufferAttribute(d.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, s.H * .55, 0), s.H * .8); g.boundingBox = new THREE.Box3(new THREE.Vector3(-.6, 0, -.6), new THREE.Vector3(.6, s.H + .4, .8)); return g;
+    g.setIndex(new THREE.BufferAttribute(d.index, 1)); for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = null; }); /* 描画側へ送ったら、手元の控えは捨てる(記憶を半分にする) */ g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, s.H * .55, 0), s.H * .8); g.boundingBox = new THREE.Box3(new THREE.Vector3(-.6, 0, -.6), new THREE.Vector3(.6, s.H + .4, .8)); return g;
   }
   /* 細かい形は裏側のスレッドで作り、できたら差し替える。使えない環境ではその場で作る */
   let crew = null, jobId = 0; const jobs = new Map();
   function hire() {
     if (crew) return crew; crew = []; if (!opt.worker || typeof Worker === 'undefined') return crew;
-    try { const url = URL.createObjectURL(new Blob(['const K=(' + CORE.toString() + ')();onmessage=e=>{const d=K.pack(e.data.s,e.data.q);postMessage({id:e.data.id,d},Object.keys(d).map(k=>d[k].buffer))}'], { type:'text/javascript' })); for (let i = 0; i < clamp((navigator.hardwareConcurrency || 4) - 1, 1, 3); i++) { const w = new Worker(url); w.load = 0; w.onmessage = e => { w.load--; const j = jobs.get(e.data.id); jobs.delete(e.data.id); if (j) { j.p.wait = -1; if (!j.p.dead && j.ver === j.p.ver) j.p.attach(j.l, e.data.d); } }; w.onerror = e => { e.preventDefault(); crew.length = 0; jobs.forEach(j => j.p.wait = -1); jobs.clear(); }; crew.push(w); } } catch (e) { crew = []; }
+    try { const url = URL.createObjectURL(new Blob(['const K=(' + CORE.toString() + ')();onmessage=e=>{const d=K.pack(e.data.s,e.data.q);postMessage({id:e.data.id,d},Object.keys(d).map(k=>d[k].buffer))}'], { type:'text/javascript' })); for (let i = 0; i < clamp((navigator.hardwareConcurrency || 4) - 1, 1, opt.crew); i++) { const w = new Worker(url); w.load = 0; w.onmessage = e => { w.load--; const j = jobs.get(e.data.id); jobs.delete(e.data.id); if (j) { j.p.wait = -1; if (!j.p.dead && j.ver === j.p.ver) j.p.attach(j.l, e.data.d); } }; w.onerror = e => { e.preventDefault(); crew.length = 0; jobs.forEach(j => j.p.wait = -1); jobs.clear(); }; crew.push(w); } } catch (e) { crew = []; }
     return crew;
   }
   /* 手のひらの真ん中を grip に合わせる腕の曲げ方を逆算する。f=指の付け根の向き up=人差し指側 bend=ひじの向き。[骨, 回転] を返す */
@@ -960,7 +962,7 @@ function PolyPeople(THREE, opt) {
     for (const p of live) {
       if (!camera) { p.animate(dt); p.sync(); continue; }
       p.sync(); if (p.object.parent && p.object.parent.parent) { v.copy(p.object.position); if (p.object.parent.matrixWorld) v.applyMatrix4(p.object.parent.matrixWorld); } else p.object.getWorldPosition(v); v.y += p.spec.H * .6; const d = p.dist = v.distanceTo(cp), D = opt.dist; let l = 0; while (l < top && d < D[top - 1 - l]) l++; const none = !p.mesh[0]; if (none) l = 0; if (!p.mesh[l] && p.wait < 0) want.push([none ? d - 1000 : d, p, l]); p.show(l);
-      for (let k = 2; k <= top; k++) if (p.mesh[k] && k !== l && d > D[top - k] * 1.7) p.drop(k);
+      for (let k = opt.keep; k <= top; k++) if (p.mesh[k] && k !== l && d > D[top - k] * 1.7) p.drop(k);
       p.late = (p.late || 0) + dt; p.tick = (p.tick === undefined ? p.id : p.tick) + 1; const back = (v.x - cp.x) * fw.x + (v.y - cp.y) * fw.y + (v.z - cp.z) * fw.z < -1.5, ev = back ? 8 : d < 7 ? 1 : d < 14 ? 2 : d < 26 ? 3 : 4; if (p.tick % ev === 0) { p.animate(p.late); p.late = 0; }
     }
     want.sort((a, b) => a[0] - b[0]); const C2 = want.length ? hire() : [];

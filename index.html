@@ -16,8 +16,8 @@
 :root{--sky:#7ec4ff;--ink:#16243a;--paper:#fff;--l:#1f63dc;--r:#e8661b;--hi:#ffe14d}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);color:var(--ink);font:700 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif}
-button,select{font:inherit;color:inherit;border:0;border-radius:14px;min-height:44px;padding:0 16px;background:var(--paper);cursor:pointer;touch-action:manipulation}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button{font:inherit;color:inherit;border:0;border-radius:14px;min-height:44px;padding:0 16px;background:var(--paper);cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 [hidden]{display:none!important}
 #view{position:fixed;inset:0;touch-action:none}#view canvas{display:block}
@@ -35,7 +35,13 @@ h1{margin:0;font-size:24px;font-weight:900;line-height:1.1;color:#fff;-webkit-te
 </style>
 <header id="top">
   <h1>どっちの列が早い？3D</h1>
+  <div class="seg" id="lv" aria-label="むずかしさ"></div>
 </header>
+<div id="info">
+  <div class="msg" id="hint" aria-live="polite"></div>
+  <div id="left" hidden><span id="cl"></span><span id="cr"></span></div>
+  <div id="help"><span class="kb">↑↓で歩く、←→で向きを変える（WASDも可）　ドラッグで見回す　Shiftで早歩き　スペースでジャンプ</span><span class="tc">左のスティックで歩く。画面をなぞると見回せます</span></div>
+</div>
 
 <style>
 .dock{position:fixed;left:0;right:0;bottom:0;padding:12px 16px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
@@ -43,36 +49,32 @@ h1{margin:0;font-size:24px;font-weight:900;line-height:1.1;color:#fff;-webkit-te
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 .msg{background:var(--ink);color:#fff;border-radius:16px;padding:8px 18px;text-align:center;max-width:640px}
 .msg b{font-weight:900;font-size:20px;color:var(--hi)}
+#skip[aria-pressed=true]{background:var(--hi);box-shadow:inset 0 0 0 3px var(--ink)}
 .go{background:var(--hi);font-weight:900;font-size:18px;padding:0 26px;min-height:52px}
 .seg{display:flex;background:var(--paper);border-radius:14px;overflow:hidden}
 .seg button{border-radius:0;padding:0 13px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 </style>
 <style>
 #game{pointer-events:none}
-#hint{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:max-content;max-width:min(640px,calc(100vw - 20px))}
+/* 案内と人数は上、ボタンは一番下。人や列が見える真ん中はあけておく */
+#info{position:fixed;left:10px;right:10px;top:70px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 #dwell{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);width:132px;height:132px;border-radius:50%;display:grid;place-content:center;text-align:center;color:#fff;font-weight:900;font-size:30px;line-height:1.1;pointer-events:none;background:radial-gradient(closest-side,var(--c) 78%,transparent 79%),conic-gradient(var(--hi) calc(var(--p)*1turn),rgba(255,255,255,.55) 0)}
 #dwell small{font-size:14px;font-weight:700}
 #help{color:#fff;font-size:14px;background:rgba(22,36,58,.72);border-radius:12px;padding:4px 14px;text-align:center}
-#left{display:flex;gap:8px}#left span{color:#fff;border-radius:14px;padding:6px 16px;font-size:16px}#left span:first-child{background:var(--l)}#left span:last-child{background:var(--r)}
+#left{display:flex;gap:8px}#left span{color:#fff;border-radius:14px;padding:5px 14px;font-size:15px;white-space:nowrap}#left span:first-child{background:var(--l)}#left span:last-child{background:var(--r)}
 #jump{position:fixed;right:20px;bottom:24px;width:84px;height:84px;border-radius:50%;padding:0;background:var(--hi);font-weight:900;font-size:16px;box-shadow:0 5px 0 rgba(22,36,58,.55);user-select:none;-webkit-user-select:none}
 #jump:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(22,36,58,.55)}
 #stick{position:fixed;left:20px;bottom:24px;width:124px;height:124px;border-radius:50%;background:rgba(22,36,58,.35);border:3px solid rgba(255,255,255,.8);touch-action:none;display:none}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff}
 .touch #stick{display:block}.touch .kb{display:none}body:not(.touch) .tc{display:none}
-#tall{padding:0 8px}
-@media(max-width:720px){#hint{top:60px;font-size:14px;padding:6px 14px}#hint b{font-size:17px}#game{padding-bottom:166px}#jump{width:78px;height:78px;bottom:46px}body:has(#reveal:not([hidden])) #game .row{visibility:hidden}}body.shopping #stick{display:none}
+@media(max-width:720px){#info{top:58px;gap:6px}#hint{font-size:13px;line-height:1.4;padding:5px 12px}#hint b{font-size:15px}#help{font-size:12px;padding:3px 12px}#left span{font-size:13px;padding:4px 11px}#lv button{padding:0 11px;min-height:38px}#skip{padding:0 12px}.row{gap:6px}body:has(#next:not([hidden])) #jump,body:has(#shopgo:not([hidden])) #jump,body:has(#say:not([hidden])) #jump{display:none}#stick{left:14px;bottom:70px}#jump{width:74px;height:74px;right:14px;bottom:74px}body:has(#reveal:not([hidden])) #game .row{visibility:hidden}}body.shopping #stick{display:none}
 </style>
 <section class="dock" id="game">
-  <div class="msg" id="hint" aria-live="polite"></div>
-  <div id="help"><span class="kb">↑↓で歩く、←→で向きを変える（WASDも可）　ドラッグで見回す　Shiftで早歩き　スペースでジャンプ</span><span class="tc">左のスティックで歩く。画面をなぞると見回せます</span></div>
   <div id="dwell" hidden><span id="dt"></span><small>このまま待つ</small></div>
   <div id="reveal" hidden aria-live="assertive"></div>
   <div id="say" hidden></div><div id="open" hidden></div>
-  <div id="left" hidden><span id="cl"></span><span id="cr"></span></div>
   <div class="row"><button class="go" id="next" hidden>次の行列へ</button><button id="shopgo" hidden>グッズを見ていく</button><button id="skip" hidden>早送り</button>
-    <div class="seg" id="cam" aria-label="カメラ" hidden><button data-c="eye" aria-pressed="true">目線</button><button data-c="me" aria-pressed="false">自分</button><button data-c="up" aria-pressed="false">見おろす</button><button data-c="top" aria-pressed="false">真上</button></div>
-    <div class="seg" id="lv" aria-label="むずかしさ"></div>
-    <select id="tall" aria-label="あなたの身長"><option value="140">身長140cm</option><option value="145">身長145cm</option><option value="150">身長150cm</option><option value="155">身長155cm</option><option value="160">身長160cm</option><option value="165">身長165cm</option><option value="170">身長170cm</option><option value="175">身長175cm</option><option value="180">身長180cm</option><option value="185">身長185cm</option><option value="190">身長190cm</option><option value="195">身長195cm</option></select></div>
+    <div class="seg" id="cam" aria-label="カメラ" hidden><button data-c="eye" aria-pressed="true">目線</button><button data-c="me" aria-pressed="false">自分</button><button data-c="up" aria-pressed="false">見おろす</button><button data-c="top" aria-pressed="false">真上</button></div></div>
 </section>
 <style>
 #shop{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(620px,calc(100vw - 16px));background:var(--paper);border-radius:22px;padding:14px 16px;z-index:3}
@@ -88,13 +90,14 @@ body.shopping #game .row{display:none}
 #reveal{position:fixed;left:50%;bottom:23%;transform:translateX(-50%);text-align:center;color:#fff;background:var(--c);border:5px solid #fff;border-radius:26px;padding:8px 30px 12px;font-size:18px;width:max-content;max-width:calc(100vw - 20px);animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
 #reveal b{display:block;font-size:52px;font-weight:900;line-height:1.15}@keyframes pop{from{transform:translateX(-50%) scale(.3);opacity:0}}
 #say{background:#fff;color:var(--ink);border-radius:16px;padding:8px 18px;font-size:17px}
-@media(max-width:720px){#open{position:fixed;left:50%;top:var(--ob,150px);transform:translateX(-50%);width:max-content;padding:6px 12px;font-size:13px;max-height:none;overflow:visible}#open div{margin-top:4px;gap:6px;flex-wrap:nowrap;overflow-x:auto;justify-content:safe center}#open button{flex:none;width:44px;height:54px}#open .got{flex:none;width:60px;font-size:11px}#open .got canvas{width:48px;height:48px;margin:auto}body.sky #game{padding-bottom:14px}}
+@media(max-width:720px){#open{position:fixed;left:50%;top:var(--ob,150px);transform:translateX(-50%);width:max-content;padding:6px 12px;font-size:13px;max-height:none;overflow:visible}#open div{margin-top:4px;gap:6px;flex-wrap:nowrap;overflow-x:auto;justify-content:safe center}#open button{flex:none;width:44px;height:54px}#open .got{flex:none;width:60px;font-size:11px}#open .got canvas{width:48px;height:48px;margin:auto}}
 </style>
 <section id="shop" hidden aria-label="グッズを選ぶ"><div id="bg" aria-hidden="true"><i id="bar"></i></div><div id="pick"></div><div id="cols"><span>Tシャツの色</span></div><div id="pay"><output id="sum">¥0</output><button class="clr" id="turn">ランダムグッズを見る</button><button class="clr" id="none">買わない</button><button class="go" id="buy" disabled>買う</button></div></section>
 <div id="stick" aria-hidden="true"><i></i></div><button id="jump">ジャンプ</button>
 
 <style>
-@media(max-width:720px){h1{font-size:19px;-webkit-text-stroke-width:5px}.dock{padding:10px}.seg button{padding:0 10px}}
+@media(max-width:360px){#left span{font-size:12px!important;padding:4px 8px!important}#left{gap:5px}.row button{font-size:14px;padding:0 9px!important}#lv button{padding:0 8px!important}h1{font-size:14px!important}}
+@media(max-width:720px){#top{flex-wrap:nowrap;padding:10px;gap:8px}h1{font-size:16px;-webkit-text-stroke-width:4px}.dock{padding:10px}.seg button{padding:0 10px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="people.js"></script>
@@ -108,18 +111,20 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const $ = id => document.getElementById(id), PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1));
 
 /* ---------- 舞台 ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; $('view').append(renderer.domElement);
+/* スマホは使える記憶が少なく、パソコンと同じ細かさで作ると画面ごと落ちる。形・絵・影・画面の細かさを下げる */
+const LITE = matchMedia('(pointer:coarse)').matches, DPR = LITE ? [1.5, 1.2, 1, .85] : [2, 1.4, 1, .85], NEAR = LITE ? [2.2, 6, 14] : [5, 11, 24];
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, DPR[0])); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; $('view').append(renderer.domElement);
 { const sm = renderer.shadowMap, draw = sm.render; sm.render = (l, s, c) => { c.layers.enable(1); draw.call(sm, l, s, c); c.layers.disable(1); }; } // 影だけに使う形（層1）は、影を描く時だけ見せる
 const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; scene.background = new THREE.Color(0x7ec4ff); scene.fog = new THREE.Fog(0x9fd2fb, 45, 130);
 const camera = new THREE.PerspectiveCamera(38, 1, .1, 400), orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.maxPolarAngle = PI * .495; orbit.minDistance = .7; orbit.maxDistance = 320;
 scene.add(camera); scene.add(new THREE.HemisphereLight(0xeaf5ff, 0xb9a994, 1.25));
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.7); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.castShadow = true; scene.add(sun, sun.target);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.7); sun.shadow.mapSize.setScalar(LITE ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.castShadow = true; scene.add(sun, sun.target);
 function aimSun(x, z, r) { sun.target.position.set(x, 0, z); sun.position.set(x + 9, 22, z + 10); const c = sun.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 60; c.updateProjectionMatrix(); }
 const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color:c, roughness:.85 }, o));
 const add = (g, m, x, y, z, to) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); (to || scene).add(o); return o; };
-const tex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const tex = (w, h, f) => { const c = document.createElement('canvas'), k = LITE && w * h > 1e5 ? .5 : 1, x = (c.width = w * k, c.height = h * k, c.getContext('2d')); x.scale(k, k); f(x, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LITE ? 4 : 8; return t; };
 const FONT = '"M PLUS Rounded 1c","Hiragino Sans","Yu Gothic UI",sans-serif';
-const V = Venue(THREE, RoundedBoxGeometry, mergeGeometries, tex, FONT, matchMedia('(pointer:coarse)').matches);
+const V = Venue(THREE, RoundedBoxGeometry, mergeGeometries, tex, FONT, LITE);
 { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .26; pm.dispose(); }
 { // 広場・会場・木
   const f = add(new THREE.PlaneGeometry(192, 192).rotateX(-PI / 2), M(0xffffff, Object.assign({ roughness:.93 }, V.paving())), 0, 0, 0); f.receiveShadow = true; add(new THREE.PlaneGeometry(900, 900).rotateX(-PI / 2), M(0x6fbf59), 0, -.05, 0);
@@ -127,9 +132,12 @@ const V = Venue(THREE, RoundedBoxGeometry, mergeGeometries, tex, FONT, matchMedi
   for (let i = 0; i < 46; i++) { const a = i / 46 * PI * 2, q = 58 + (i * 7 % 5) * 5, x = Math.sin(a) * q, z = Math.cos(a) * q; if (z < -40 && Math.abs(x) < 34) continue; o.position.set(x, 0, z); o.rotation.y = i * 2.4; o.scale.setScalar(1.05 + (i * 13 % 7) * .09); o.updateMatrix(); sets[i % 3].push(o.matrix.clone()); }
   sets.forEach((l, k) => { const m = new THREE.InstancedMesh(V.treeGeo(k + 1), tm, l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.frustumCulled = false; scene.add(m); });
 }
-const people = PolyPeople(THREE, { seed:ri(1, 99999), stow:true });
+const people = PolyPeople(THREE, Object.assign({ seed:ri(1, 99999), stow:true, dist:NEAR }, LITE && { detail:[.3, [.45, 1], [.65, 1], 1.3], keep:1, crew:2 }));
 const stage = new THREE.Group(); stage.matrixAutoUpdate = false; scene.add(stage); // モードごとに作り直すもの
-function clearStage() { people.list.slice().forEach(p => people.remove(p)); stage.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.geometry.dispose(); } if (o.isInstancedMesh) o.dispose(); }); stage.clear(); }
+/* 使い終わった形と絵を捨てる。捨てないと、くり返し遊ぶうちに記憶が増え続ける（使い回す物は、次に映る時に自動で送り直される） */
+const junk = root => root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) return; for (const m of [].concat(o.material || [])) for (const k of ['map', 'bumpMap', 'emissiveMap']) if (m[k]) m[k].dispose(); });
+{ const off = people.remove; people.remove = p => { junk(p.object); off(p); }; }
+function clearStage() { people.list.slice().forEach(p => people.remove(p)); junk(stage); stage.clear(); }
 let camGoal = null, following = true; function flyTo(p, t, now) { camGoal = { p:new THREE.Vector3(...p), t:new THREE.Vector3(...t) }; if (now) { camera.position.copy(camGoal.p); orbit.target.copy(camGoal.t); camGoal = null; } }
 renderer.domElement.addEventListener('pointerdown', () => { camGoal = null; following = false; }); renderer.domElement.addEventListener('wheel', () => camGoal = null, { passive:true });
 
@@ -316,7 +324,7 @@ function choose(k) {
   G.lanes.forEach((l, i) => { const p = i === k ? G.self : people.spawn({}); stage.add(p.object); const m = { p, s:l.cs.length, wait:0, tail:1 }; l.q.push(m); place(l, m, 1); G.tags[i].removeFromParent(); if (i !== k) { G.rival = m; m.tag = label('ライバル', i ? '#e8661b' : '#1f63dc', .5); m.tag.position.y = p.spec.H + .2; p.object.add(m.tag); } if (i === k) { m.tag = label('あなた', i ? '#e8661b' : '#1f63dc', .8); m.tag.position.y = p.spec.H + .32; p.object.add(m.tag); G.me = m; me.head = p.object.rotation.y; me.mix = 0; } });
   { const n = G.lanes[0].wins.length; G.T = Math.max(3.2 / n, 14 / Math.min(...G.lanes.map(l => l.n))); G.U = G.T * n; } /* U=ふつうの人1人の会計時間 */ setFast(false); $('hint').innerHTML = `<b>${k ? '右' : '左'}</b>に並びました。隣の列の最後尾が<b>ライバル</b>。この人より先に窓口へ着けば勝ち`; me.plan = [{ wait:.5 }, { at:() => face(G.rival.p), t:2.6 }, { fwd:1, t:1.1 }];
 }
-const setFast = on => { G.fast = on ? 4 : 1; $('skip').textContent = on ? '早送りをやめる' : '早送り'; $('skip').setAttribute('aria-pressed', on); }; // もう一度押すと元の速さに戻る
+const setFast = on => { G.fast = on ? 4 : 1; $('skip').setAttribute('aria-pressed', on); }; // もう一度押すと元の速さに戻る
 function stepGame(dt) { if (!G || G.lost) return; dt *= G.fast || 1; for (const n = Math.ceil(dt / .03), h = dt / n; dt > 1e-6; dt -= h) tick(h); }
 function tick(dt) {
   /* 自分が呼ばれて結果を見ている間は、まわりも止める。ライバルの位置は、呼ばれた瞬間のまま */
@@ -349,7 +357,7 @@ function finish(k) {
   G.res = { ok, html:`<b>${ok ? '正解！' : '残念…'}</b>　左${a}人・${sec(0)}／右${b}人・${sec(1)}。${why}。決めるまで${Math.round(G.ms / 1000)}秒` }; const all = score.filter(Boolean); $('next').textContent = level < 4 ? `レベル${level + 2}へ` : `もう一度（${all.filter(s => s.ok).length}/${all.length} 正解）`;
 }
 /* ---------- 一人称で歩く ---------- */
-const me = { x:0, z:0, y:0, vy:0, yaw:0, pitch:0, dwell:0, on:-1, mix:1, sp:0, bob:0 }, keys = {}, stick = { x:0, y:0 }, BODY = .2; let tall = 170; try { tall = +localStorage.getItem('line-tall') || 170; } catch (e) {}
+const me = { x:0, z:0, y:0, vy:0, yaw:0, pitch:0, dwell:0, on:-1, mix:1, sp:0, bob:0 }, keys = {}, stick = { x:0, y:0 }, BODY = .2, tall = 170; // tall=あなたの身長(cm)
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, fp = () => view === 'eye' && !!G, onFoot = () => fp() || (view === 'me' && !!G);
 function push(px, pz, rad) { const dx = me.x - px, dz = me.z - pz, d = Math.hypot(dx, dz); if (d < rad && d > 1e-5) { me.x += dx / d * (rad - d); me.z += dz / d * (rad - d); } }
 function block() { // ベルト・売り場・係の人・先頭の人にはぶつかる
@@ -432,14 +440,14 @@ $('buy').onclick = () => closeShop(true); $('none').onclick = () => closeShop(fa
 const badgeArt = n => V.one('badge' + n, () => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), m = V.MEMBERS[n >> 1], kira = n % 2; x.beginPath(); x.arc(256, 256, 250, 0, 7); x.clip(); if (kira) { const g = x.createConicGradient(.4, 256, 256); ['#ffd1e8', '#fff3b0', '#c8f7d8', '#c4e6ff', '#e4d0ff', '#ffd1e8'].forEach((k, i) => g.addColorStop(i / 5, k)); x.fillStyle = g; x.fillRect(0, 0, 512, 512); x.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 26; i++) V.star(x, (i * 197) % 512, (i * 131) % 512, 8 + i % 4 * 7, .3); } else { x.fillStyle = m[2]; x.fillRect(0, 0, 512, 512); x.fillStyle = m[1]; x.globalAlpha = .22; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.beginPath(); x.arc(i * 72 + (j % 2) * 36, j * 72, 13, 0, 7); x.fill(); } x.globalAlpha = 1; } x.save(); x.translate(256, 268); V.idol(x, m, 1.12); x.restore(); x.beginPath(); x.ellipse(256, 500, 260, 92, 0, 0, 7); x.fillStyle = m[1]; x.fill(); V.txt(x, m[0] + (kira ? ' ★' : ''), 58, 256, 456, '#fff'); x.lineWidth = 16; x.strokeStyle = kira ? '#e9b91c' : m[1]; x.beginPath(); x.arc(256, 256, 243, 0, 7); x.stroke(); const g = x.createLinearGradient(80, 40, 260, 300); g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(170, 140, 130, 74, -.7, 0, 7); x.fill(); return c; });
 const copyTo = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); return c; };
 function unpack() {
-  $('open').style.setProperty('--ob', $('hint').getBoundingClientRect().bottom + 8 + 'px'); let got = []; try { got = JSON.parse(localStorage.getItem('line-badges2') || '[]'); } catch (e) {} const box = document.createElement('div'), p = document.createElement('span'), N = cart.rand.length; let left = N; p.textContent = N > 1 ? `小袋をタップして開けよう（${N}つ）` : '小袋をタップして開けよう'; p.setAttribute('role', 'status');
+  $('open').style.setProperty('--ob', $('info').getBoundingClientRect().bottom + 8 + 'px'); let got = []; try { got = JSON.parse(localStorage.getItem('line-badges2') || '[]'); } catch (e) {} const box = document.createElement('div'), p = document.createElement('span'), N = cart.rand.length; let left = N; p.textContent = N > 1 ? `小袋をタップして開けよう（${N}つ）` : '小袋をタップして開けよう'; p.setAttribute('role', 'status');
   for (let i = 0; i < N; i++) { const b = document.createElement('button'); b.setAttribute('aria-label', `${i + 1}つ目の小袋を開ける`); b.append(copyTo(packMats().map.image, 192, 256)); b.onclick = () => { const n = Math.random() < .25 ? ri(0, 7) * 2 + 1 : ri(0, 7) * 2, dup = got.includes(n), d = document.createElement('div'), m = V.MEMBERS[n >> 1][0]; if (!dup) got.push(n); try { localStorage.setItem('line-badges2', JSON.stringify(got)); } catch (e) {} d.className = 'got'; d.style.cssText = 'display:block;margin:0'; const t = document.createElement('span'); t.textContent = dup ? 'ダブり' : 'NEW'; if (!dup) t.className = 'new'; d.append(copyTo(badgeArt(n), 256, 256), t); b.replaceWith(d); left--; p.textContent = `${m}${n % 2 ? '（キラ）' : ''}が出た！${dup ? ' もう持ってる…' : ''}　コレクション ${got.length}/16種`; if (held) held.packs.forEach(k => { k.clear(); k.add(badge3(n)); }); }; box.append(b); }
   $('open').replaceChildren(p, box); $('open').hidden = false;
 }
 function badge3(n) { const g = new THREE.Group(), t = V.one('badgeT' + n, () => { const q = new THREE.CanvasTexture(badgeArt(n)); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 16; return q; }); add(V.lathe([[0, -.004], [.041, -.004], [.0455, -.002], [.0462, 0], [.0455, .002], [.044, .0032]], 96).rotateX(PI / 2), M(0xd9dce4, { metalness:.8, roughness:.25 }), 0, 0, 0, g); add(V.grid(96, 12, (u, v) => { const a = u * PI * 2, q = v * .0445; return [Math.sin(a) * q, Math.cos(a) * q, .0032 + .0035 * (1 - v * v)]; }), M(0xffffff, { map:t, roughness:.18 }), 0, 0, 0, g); { const m = g.children[1], a = m.geometry.attributes, uv = a.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + a.position.getX(i) / .089, .5 + a.position.getY(i) / .089); m.material.side = THREE.DoubleSide; } return g; }
 /* 自分の手。並んでいるアバターの腕の形をそのまま借りる */
 function arm(p, L) {
-  const d = people.shape(Object.assign({}, p.spec, { pose:'strap', acc:{} }), 2), set = L > 0 ? [5, 6, 7] : [8, 9, 10], map = new Map(), ix = []; for (let i = 0; i < d.index.length; i += 3) { const t = [d.index[i], d.index[i + 1], d.index[i + 2]]; if (t.every(v => { let b = 0; for (let c = 1; c < 4; c++) if (d.skinWeight[v * 4 + c] > d.skinWeight[v * 4 + b]) b = c; return set.includes(d.skinIndex[v * 4 + b]); })) for (const v of t) { if (!map.has(v)) map.set(v, map.size); ix.push(map.get(v)); } }
+  const d = people.shape(Object.assign({}, p.spec, { pose:'strap', acc:{} }), LITE ? 1 : 2), set = L > 0 ? [5, 6, 7] : [8, 9, 10], map = new Map(), ix = []; for (let i = 0; i < d.index.length; i += 3) { const t = [d.index[i], d.index[i + 1], d.index[i + 2]]; if (t.every(v => { let b = 0; for (let c = 1; c < 4; c++) if (d.skinWeight[v * 4 + c] > d.skinWeight[v * 4 + b]) b = c; return set.includes(d.skinIndex[v * 4 + b]); })) for (const v of t) { if (!map.has(v)) map.set(v, map.size); ix.push(map.get(v)); } }
   { // 切り口（1つの三角形にしか使われない辺の輪）をふさいで、中が空洞に見えないようにする
     const key = v => [0, 1, 2].map(c => Math.round(d.position[v * 3 + c] * 2e4)).join(), ed = new Map(), n = ix.length, ks = [...map.keys()]; for (let i = 0; i < n; i += 3) for (let e = 0; e < 3; e++) { const a = ix[i + e], b = ix[i + (e + 1) % 3], p = key(ks[a]), q = key(ks[b]); if (p === q) continue; const k = p < q ? p + '|' + q : q + '|' + p, o = ed.get(k); if (o) o.n++; else ed.set(k, { a, b, n:1 }); }
     const rim = [...ed.values()].filter(o => o.n === 1), next = new Map(rim.map(o => [key(ks[o.a]), o])), used = new Set(); for (const o of rim) { if (used.has(o)) continue; const loop = []; let c = o; while (c && !used.has(c)) { used.add(c); loop.push(c); c = next.get(key(ks[c.b])); } for (let i = 1; i + 1 < loop.length; i++) ix.push(loop[0].a, loop[i + 1].a, loop[i].a); }
@@ -490,7 +498,7 @@ function reveal() {
 function setCam(v, now) {
   if (G?.state === 'choose' && v !== 'me') v = 'eye'; const was = view, foot = v === 'eye' || v === 'me'; view = v; if (v !== was && foot && G?.self) { const r = G.self.object.rotation.y; me.pitch = v === 'me' ? -.14 : -.03; if (G.state !== 'choose') { me.yaw = v === 'me' ? r + .55 : r + PI; me.head = r; if (v === 'me') me.plan = []; } } [...$('cam').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.c === v)); const e = v === 'eye'; scene.fog.near = foot ? 45 : 400; scene.fog.far = foot ? 130 : 900; orbit.enabled = !foot; $('jump').hidden = !foot; $('stick').hidden = !foot || G?.state !== 'choose'; document.body.classList.toggle('sky', !foot); camera.fov = e ? (camera.aspect < 1 ? 76 : 60) : v === 'me' ? 46 : 38; camera.near = e ? .05 : .1; me.fov = camera.fov; camera.updateProjectionMatrix(); if (!foot && G?.rival) { G.rival.tag.scale.set(.9, .45, 1); G.rival.tag.position.y = G.rival.p.spec.H + .35; } if (!G) return; if (G.self) { G.self.object.visible = !e; if (G.me) G.me.tag.visible = !foot; if (!foot) G.self.object.position.y = 0; } if (foot) { camGoal = null; return; } const [x0, x1, z0, z1] = G.box, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, t = Math.tan(camera.fov * PI / 360), w = (x1 - x0) / 2 + .8, h = (z1 - z0) / 2 + .35, narrow = innerWidth < 720;
   /* 上の案内と下のボタンにはさまれた、あいている所の真ん中に列全体を収める */
-  const top = $('hint').getBoundingClientRect().bottom + 10, end = Math.min(innerHeight, ...[...$('game').querySelectorAll('#left,#say,.row')].filter(n => n.offsetHeight).map(n => n.getBoundingClientRect().top)) - 10, free = Math.max(.25, (end - top) / innerHeight), mid = (top + end) / innerHeight - 1;
+  const top = $('info').getBoundingClientRect().bottom + 10, end = Math.min(innerHeight, ...[...$('game').querySelectorAll('#say,.row')].filter(n => n.offsetHeight).map(n => n.getBoundingClientRect().top)) - 10, free = Math.max(.25, (end - top) / innerHeight), mid = (top + end) / innerHeight - 1;
   const a = v === 'top' ? 1.52 : .86, d = 1.1 * Math.max(w / (t * camera.aspect), (v === 'top' ? h : h * .8 + .75) / (t * free)), off = -mid * d * t / Math.sin(a);
   flyTo([cx, Math.sin(a) * d, cz + Math.cos(a) * d + off], [cx, 0, cz + off], now);
 }
@@ -503,10 +511,9 @@ renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.cl
 renderer.domElement.addEventListener('pointerup', e => { if (G?.state === 'choose' && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8) { const k = tagAt(e); if (k >= 0) choose(k); return; } if (G?.shop2 === 'open' && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 && !$('shop').hidden) { point(e.clientX, e.clientY); return; } });
 $('lv').innerHTML = LV.map((_, i) => `<button data-i="${i}" aria-label="レベル${i + 1}">${i + 1}</button>`).join(''); $('lv').onclick = e => { if (e.target.dataset.i) { gone.length = 0; newGame(+e.target.dataset.i); } };
 $('next').onclick = () => { gone.length = 0; if (level === 4) score.length = 0; newGame((level + 1) % 5); }; $('skip').onclick = () => { if (G) setFast(G.fast !== 4); }; $('cam').onclick = e => { if (e.target.dataset.c) setCam(e.target.dataset.c); };
-addEventListener('keydown', e => { if (e.target.tagName === 'SELECT') return; if (/^(Arrow|Space|Key[WASD]|Shift)/.test(e.code)) { if (!e.code.startsWith('Shift')) e.preventDefault(); if (e.code === 'Space' && !e.repeat) jump(); keys[e.code] = true; } if (G?.shop2 === 'open' && !$('shop').hidden && /^[1-4]$/.test(e.key)) take('goods', GOODS[e.key - 1].id); if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && !$('next').hidden) $('next').click(); });
+addEventListener('keydown', e => { if (/^(Arrow|Space|Key[WASD]|Shift)/.test(e.code)) { if (!e.code.startsWith('Shift')) e.preventDefault(); if (e.code === 'Space' && !e.repeat) jump(); keys[e.code] = true; } if (G?.shop2 === 'open' && !$('shop').hidden && /^[1-4]$/.test(e.key)) take('goods', GOODS[e.key - 1].id); if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && !$('next').hidden) $('next').click(); });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 $('game').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') e.target.blur(); }); $('jump').addEventListener('pointerdown', e => { e.preventDefault(); jump(); }); $('jump').addEventListener('keydown', e => { if (e.key === 'Enter') jump(); });
-$('tall').value = tall; $('tall').onchange = e => { tall = +e.target.value; if (G?.self) G.self.object.scale.setScalar(tall / 100 / G.self.spec.H); try { localStorage.setItem('line-tall', tall); } catch (_) {} e.target.blur(); };
 /* 画面をドラッグして見回す。スティックは親指用 */
 let look = null; const cv = renderer.domElement; cv.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); if (!onFoot()) return; look = { id:e.pointerId, x:e.clientX, y:e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
 cv.addEventListener('pointermove', e => { if (!look || e.pointerId !== look.id || !onFoot()) return; const k = view === 'me' ? e.pointerType === 'touch' ? .009 : .006 : camera.fov * PI / 180 / innerHeight * (e.pointerType === 'touch' ? 1.5 : 1.25); if (Math.abs(e.clientX - look.x) + Math.abs(e.clientY - look.y) > 1) me.plan = []; me.yaw += (e.clientX - look.x) * k; me.pitch = clamp(me.pitch + (e.clientY - look.y) * k, -1.2, 1.1); look.x = e.clientX; look.y = e.clientY; }); for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => look = null);
@@ -520,8 +527,10 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000), raw = now - last; last = now; if (camGoal) { const k = 1 - Math.exp(-dt * 5); camera.position.lerp(camGoal.p, k); orbit.target.lerp(camGoal.t, k); if (camera.position.distanceTo(camGoal.p) < .02) camGoal = null; }
   stepGame(dt); if (onFoot()) walk(dt); else orbit.update(dt); sway(dt); window.BUSY = people.update(dt, camera); people.list.forEach(p => { p.object.visible = !onFoot() || p === G.self ? view !== 'eye' || p !== G?.self : (!(p.dist < 1.6 && Math.hypot(p.object.matrixWorld.elements[12] - camera.position.x, p.object.matrixWorld.elements[14] - camera.position.z) < .52) && !blocks(p)); }); renderer.shadowMap.needsUpdate = tickN++ % (G?.state === 'run' ? 2 : 4) === 0 || !!window.BUSY && tickN % 2 === 0; renderer.render(scene, camera);
   /* 影は毎フレーム描き直さない。重い端末では段階的に軽くする */
-  if (document.hasFocus() && !document.hidden && !window.BUSY) { slow = raw > 23 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45 && tier < 3) { tier++; slow = -30; const k = [1, .7, .5, .35][tier]; renderer.setPixelRatio(Math.min(devicePixelRatio, [2, 1.4, 1, .85][tier])); people.opt.dist = [5, 11, 24].map(d => d * k); if (tier === 2) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } if (tier === 3) people.shadow = false; } }
+  if (document.hasFocus() && !document.hidden && !window.BUSY) { slow = raw > 23 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45 && tier < 3) { tier++; slow = -30; const k = [1, .7, .5, .35][tier]; renderer.setPixelRatio(Math.min(devicePixelRatio, DPR[tier])); people.opt.dist = NEAR.map(d => d * k); if (tier === 2) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } if (tier === 3) people.shadow = false; } }
 }
+/* 記憶が足りずに描画が止まった時は、固まったままにせず読み込み直す（続けて起きた時はくり返さない） */
+renderer.domElement.addEventListener('webglcontextlost', () => { let t = 0; try { t = +sessionStorage.getItem('line-lost') || 0; sessionStorage.setItem('line-lost', Date.now()); } catch (_) { return; } if (Date.now() - t > 60000) location.reload(); });
 size(); newGame(level); if (!window.TEST) renderer.setAnimationLoop(frame);
 window.DBG = { closeShop, take, aim, point, get cart() { return cart; }, get held() { return held; }, gone, scene, renderer, people, cam:camera, sim:stepGame, frame, choose, me, keys, walk, jump, get G() { return G; }, newGame, makePath, LV, step:(ms, n = 1) => { for (let i = 0; i < n; i++) frame(last + ms); }, setCam };
 document.fonts?.load(`900 40px ${FONT}`, '左右あなたグッズ売り場').then(() => { if (G?.state === 'choose' && G.clock === 0) G.tags.forEach((s, k) => { const n = label(k ? '右' : '左', k ? '#e8661b' : '#1f63dc'); s.material.map = n.material.map; }); }).catch(() => {});
