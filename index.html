@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>どっちの列が早い？3D</title>
+<meta name="description" content="ライブ会場のグッズ売り場を歩いて、左右どちらの列が早く進むかを見抜く3Dゲーム。ブラウザですぐ遊べます。">
+<meta property="og:type" content="website"><meta property="og:site_name" content="どっちの列が早い？3D"><meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="どっちの列が早い？3D"><meta property="og:description" content="ライブ会場のグッズ売り場を歩いて、左右どちらの列が早く進むかを見抜く3Dゲーム。ブラウザですぐ遊べます。">
+<meta property="og:image" content="https://goods-line.pages.dev/images/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#7ec4ff">
+<link rel="icon" href="images/app/192.png"><link rel="apple-touch-icon" href="images/app/apple.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="どっちの列が早い？">
 <meta name="claude:search" content="ライブ会場のグッズ売り場の2列待機列を題材にした3Dブラウザゲーム。マスの代わりに服も髪型も違うローポリの人たちが並び、一人称で列のまわりを歩いて調べ、早いと思う列の最後尾に立って答える。レベル1から5まで行列が複雑になる。オタク風、スーツ、学生、子ども、お年寄りなど29タイプの人物が重複なしで並ぶ。">
 <style>
 :root{--sky:#7ec4ff;--ink:#16243a;--paper:#fff;--l:#1f63dc;--r:#e8661b;--hi:#ffe14d}
@@ -16,7 +23,7 @@ button:disabled{opacity:.45;cursor:default}
 #view{position:fixed;inset:0;touch-action:none}#view canvas{display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap">
 </head>
 <body>
 <div id="view"></div>
@@ -518,6 +525,14 @@ function frame(now) {
 size(); newGame(level); if (!window.TEST) renderer.setAnimationLoop(frame);
 window.DBG = { closeShop, take, aim, point, get cart() { return cart; }, get held() { return held; }, gone, scene, renderer, people, cam:camera, sim:stepGame, frame, choose, me, keys, walk, jump, get G() { return G; }, newGame, makePath, LV, step:(ms, n = 1) => { for (let i = 0; i < n; i++) frame(last + ms); }, setCam };
 document.fonts?.load(`900 40px ${FONT}`, '左右あなたグッズ売り場').then(() => { if (G?.state === 'choose' && G.clock === 0) G.tags.forEach((s, k) => { const n = label(k ? '右' : '左', k ? '#e8661b' : '#1f63dc'); s.material.map = n.material.map; }); }).catch(() => {});
+/* ---------- 全画面とダウンロード（画面には何も出さない） ----------
+   スマホでは、最初に画面を押したときと、レベルや「次の行列へ」を押したときに全画面にする。列を調べている間は、じゃまをしない。
+   LINE などのアプリの中で開いた画面では、表示が乱れることがあるので使わない。iPhone の Safari は対応していないことがある */
+if (!/\bLine\/|FBAN|FBAV|Instagram|Twitter|; wv\)/i.test(navigator.userAgent) && document.documentElement.requestFullscreen && matchMedia('(pointer:coarse)').matches) {
+  let first = true;
+  addEventListener('click', e => { if (document.fullscreenElement || matchMedia('(display-mode:fullscreen)').matches || !first && !e.target.closest?.('#lv button,#next')) return; first = false; document.documentElement.requestFullscreen({ navigationUI:'hide' }).catch(() => {}); }, true);
+}
+if ('serviceWorker' in navigator && isSecureContext && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { updateViaCache:'none' }).catch(e => console.warn('ダウンロードの準備ができませんでした', e));
 </script>
 </body>
 </html>
