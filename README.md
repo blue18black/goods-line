@@ -1,5 +1,7 @@
 # どっちの列が早い？
 
+<img src="images/app/192.png" width="96" alt="どっちの列が早い？ のアイコン">
+
 ライブ会場のグッズ売り場を歩き、左右どちらの列が早く進むかを見抜く、一人称の3Dブラウザゲームです。
 
 - Cloudflare: https://goods-line.pages.dev/
