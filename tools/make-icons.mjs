@@ -27,7 +27,7 @@ const draw = (w, h, at, to, fov, title) => page.evaluate(async (w, h, at, to, fo
   r.shadowMap.needsUpdate = true; r.render(scene, cam);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const y = c.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(r.domElement, 0, 0, w, h);
   if (title) {
-    await document.fonts.load('900 100px "M PLUS Rounded 1c"', 'どっちの列が早い？3D'); y.lineJoin = 'round'; y.textAlign = 'center';
+    await document.fonts.load('900 100px "M PLUS Rounded 1c"', 'どっちの列が早い？'); y.lineJoin = 'round'; y.textAlign = 'center';
     for (const [t, tx, ty, f, col] of title) { y.font = `900 ${f}px "M PLUS Rounded 1c"`; y.lineWidth = f * .24; y.strokeStyle = '#16243a'; y.strokeText(t, tx, ty); y.fillStyle = col; y.fillText(t, tx, ty); }
   }
   return c.toDataURL(title ? 'image/jpeg' : 'image/png', .88).split(',')[1];
@@ -36,5 +36,5 @@ const big = [[0, 1.35, 4], [0, 1.17, 0], 24], small = [[0, 1.4, 4.4], [0, 1.12, 
 const out = (name, data) => writeFile(join(root, 'images', name), Buffer.from(data, 'base64'));
 await mkdir(join(root, 'images/app'), { recursive: true });
 for (const [name, size, look] of [['192', 192, big], ['512', 512, big], ['round', 512, small], ['apple', 180, big]]) await out(`app/${name}.png`, await draw(size, size, ...look));
-await out('share.jpg', await draw(1200, 630, [1.1, 1.9, 6.4], [1.1, 2.05, 0], 30, [['どっちの列が早い？', 520, 130, 100, '#fff'], ['3D', 1075, 130, 100, '#ffe14d']]));
+await out('share.jpg', await draw(1200, 630, [1.1, 1.9, 6.4], [1.1, 2.05, 0], 30, [['どっちの列が早い？', 600, 130, 100, '#fff']]));
 await browser.close();
